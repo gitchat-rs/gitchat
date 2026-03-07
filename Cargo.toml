@@ -1,0 +1,10 @@
+[package]
+name = "gitchat"
+version = "0.1.0"
+edition = "2024"
+description = "Real-time terminal chat for GitHub users"
+repository = "https://github.com/gitchat-rs/gitchat"
+keywords = ["rust", "chat", "cli", "websocket", "terminal"]
+categories = ["command-line-utilities"]
+
+[dependencies]
