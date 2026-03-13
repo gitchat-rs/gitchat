@@ -3,87 +3,76 @@ name: Release
 on:
   push:
     tags:
-      - "v*"
+      - "v[0-9]+.[0-9]+.[0-9]+"   # matches v0.1.0, v1.2.3 etc.
 
 jobs:
   build:
     name: Build ${{ matrix.target }}
     runs-on: ${{ matrix.os }}
+
     strategy:
       matrix:
         include:
           - os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
+            binary: gitchat
             artifact: gitchat-linux-x86_64
-
-          - os: ubuntu-latest
-            target: aarch64-unknown-linux-gnu
-            artifact: gitchat-linux-aarch64
-
-          - os: macos-latest
-            target: x86_64-apple-darwin
-            artifact: gitchat-macos-x86_64
 
           - os: macos-latest
             target: aarch64-apple-darwin
-            artifact: gitchat-macos-aarch64
+            binary: gitchat
+            artifact: gitchat-macos-arm64
+
+          - os: macos-latest
+            target: x86_64-apple-darwin
+            binary: gitchat
+            artifact: gitchat-macos-x86_64
 
           - os: windows-latest
             target: x86_64-pc-windows-msvc
+            binary: gitchat.exe
             artifact: gitchat-windows-x86_64.exe
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout code
+        uses: actions/checkout@v4
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
 
-      - name: Install cross-compiler (Linux ARM only)
-        if: matrix.target == 'aarch64-unknown-linux-gnu'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y gcc-aarch64-linux-gnu
-
-      - name: Cache
+      - name: Cache dependencies
         uses: Swatinem/rust-cache@v2
 
-      - name: Build
+      - name: Build release binary
         run: cargo build --release --target ${{ matrix.target }}
-        env:
-          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
 
-      - name: Rename binary (Unix)
-        if: matrix.os != 'windows-latest'
-        run: cp target/${{ matrix.target }}/release/gitchat ${{ matrix.artifact }}
-
-      - name: Rename binary (Windows)
-        if: matrix.os == 'windows-latest'
-        run: cp target/${{ matrix.target }}/release/gitchat.exe ${{ matrix.artifact }}
-
-      - name: Upload artifact
+      - name: Upload binary as artifact
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}
-          path: ${{ matrix.artifact }}
+          path: target/${{ matrix.target }}/release/${{ matrix.binary }}
 
   release:
+    name: Create GitHub Release
     needs: build
     runs-on: ubuntu-latest
     permissions:
       contents: write
-    steps:
-      - uses: actions/checkout@v4
 
-      - name: Download all artifacts
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Download all built binaries
         uses: actions/download-artifact@v4
         with:
           path: artifacts/
           merge-multiple: true
 
-      - name: Create GitHub Release
+      - name: Create release with binaries attached
         uses: softprops/action-gh-release@v2
         with:
           files: artifacts/*
-          generate_release_notes: true
+          generate_release_notes: true   # auto-writes changelog from commit messages
